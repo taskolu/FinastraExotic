@@ -1,26 +1,76 @@
 #!/usr/bin/env python3
 """
 Generate professional PDF documentation for Finastra Exotic Macro
+Enhanced with improved layout, styling, and table formatting
 """
 
 from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak, Table, TableStyle
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, PageBreak, Table, TableStyle, Frame, PageTemplate
 from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_JUSTIFY
 from reportlab.lib import colors
+from reportlab.pdfgen import canvas
 from datetime import datetime
 
+# Custom page template with headers and footers
+class NumberedCanvas(canvas.Canvas):
+    def __init__(self, *args, **kwargs):
+        canvas.Canvas.__init__(self, *args, **kwargs)
+        self._saved_page_states = []
+
+    def showPage(self):
+        self._saved_page_states.append(dict(self.__dict__))
+        self._startPage()
+
+    def save(self):
+        num_pages = len(self._saved_page_states)
+        for state in self._saved_page_states:
+            self.__dict__.update(state)
+            self.draw_page_decorations(num_pages)
+            canvas.Canvas.showPage(self)
+        canvas.Canvas.save(self)
+
+    def draw_page_decorations(self, page_count):
+        self.saveState()
+        self.setFont('Helvetica', 9)
+
+        # Header
+        if self.getPageNumber() > 1:  # Skip header on first page
+            self.setFillColor(colors.HexColor('#667eea'))
+            self.setFont('Helvetica-Bold', 10)
+            self.drawString(0.75*inch, letter[1] - 0.5*inch, "Finastra Exotic Option Macro")
+            self.setFont('Helvetica', 9)
+            self.setFillColor(colors.HexColor('#6c757d'))
+            self.drawRightString(letter[0] - 0.75*inch, letter[1] - 0.5*inch, "User Guide & Technical Documentation")
+            # Header line
+            self.setStrokeColor(colors.HexColor('#667eea'))
+            self.setLineWidth(0.5)
+            self.line(0.75*inch, letter[1] - 0.55*inch, letter[0] - 0.75*inch, letter[1] - 0.55*inch)
+
+        # Footer
+        self.setFillColor(colors.HexColor('#6c757d'))
+        self.setFont('Helvetica', 9)
+        page_num = f"Page {self.getPageNumber()} of {page_count}"
+        self.drawCentredString(letter[0]/2, 0.5*inch, page_num)
+
+        # Footer line
+        self.setStrokeColor(colors.HexColor('#dee2e6'))
+        self.setLineWidth(0.5)
+        self.line(0.75*inch, 0.65*inch, letter[0] - 0.75*inch, 0.65*inch)
+
+        self.restoreState()
+
 def create_pdf():
-    # Create PDF
+    # Create PDF with custom canvas for page numbers
     filename = "FINASTRA_EXOTIC_MACRO_GUIDEEE.pdf"
     doc = SimpleDocTemplate(
         filename,
         pagesize=letter,
         rightMargin=0.75*inch,
         leftMargin=0.75*inch,
-        topMargin=0.75*inch,
-        bottomMargin=0.75*inch
+        topMargin=1*inch,
+        bottomMargin=0.9*inch
     )
 
     # Container for elements
@@ -29,103 +79,129 @@ def create_pdf():
     # Define styles
     styles = getSampleStyleSheet()
 
-    # Custom styles
+    # Custom styles with enhanced typography
     title_style = ParagraphStyle(
         'CustomTitle',
         parent=styles['Heading1'],
-        fontSize=28,
+        fontSize=32,
         textColor=colors.HexColor('#667eea'),
-        spaceAfter=12,
+        spaceAfter=16,
         alignment=TA_CENTER,
-        fontName='Helvetica-Bold'
+        fontName='Helvetica-Bold',
+        leading=38
     )
 
     subtitle_style = ParagraphStyle(
         'CustomSubtitle',
         parent=styles['Normal'],
-        fontSize=14,
+        fontSize=16,
         textColor=colors.HexColor('#495057'),
-        spaceAfter=30,
+        spaceAfter=40,
         alignment=TA_CENTER,
-        fontName='Helvetica'
+        fontName='Helvetica',
+        leading=20
     )
 
     heading1_style = ParagraphStyle(
         'CustomHeading1',
         parent=styles['Heading1'],
-        fontSize=18,
+        fontSize=20,
         textColor=colors.HexColor('#667eea'),
-        spaceAfter=12,
-        spaceBefore=20,
-        fontName='Helvetica-Bold'
+        spaceAfter=14,
+        spaceBefore=24,
+        fontName='Helvetica-Bold',
+        leading=24,
+        borderWidth=0,
+        borderPadding=0,
+        borderColor=colors.HexColor('#667eea'),
+        leftIndent=0
     )
 
     heading2_style = ParagraphStyle(
         'CustomHeading2',
         parent=styles['Heading2'],
-        fontSize=14,
+        fontSize=15,
         textColor=colors.HexColor('#495057'),
-        spaceAfter=10,
-        spaceBefore=15,
-        fontName='Helvetica-Bold'
+        spaceAfter=12,
+        spaceBefore=18,
+        fontName='Helvetica-Bold',
+        leading=18
     )
 
     heading3_style = ParagraphStyle(
         'CustomHeading3',
         parent=styles['Heading2'],
-        fontSize=12,
+        fontSize=13,
         textColor=colors.HexColor('#495057'),
-        spaceAfter=8,
-        spaceBefore=12,
-        fontName='Helvetica-Bold'
+        spaceAfter=10,
+        spaceBefore=14,
+        fontName='Helvetica-Bold',
+        leading=16
     )
 
     body_style = ParagraphStyle(
         'CustomBody',
         parent=styles['Normal'],
-        fontSize=10,
+        fontSize=10.5,
         textColor=colors.HexColor('#212529'),
-        spaceAfter=10,
+        spaceAfter=12,
         alignment=TA_JUSTIFY,
-        leading=14
+        leading=15
     )
 
     bullet_style = ParagraphStyle(
         'CustomBullet',
         parent=styles['Normal'],
-        fontSize=10,
+        fontSize=10.5,
         textColor=colors.HexColor('#212529'),
         leftIndent=20,
-        spaceAfter=6,
-        leading=14
+        spaceAfter=8,
+        leading=15
     )
 
-    # Title Page
-    elements.append(Spacer(1, 0.5*inch))
+    # Title Page with enhanced visual design
+    elements.append(Spacer(1, 1.2*inch))
+
+    # Decorative top bar
+    title_decoration = Table([['']], colWidths=[6.5*inch])
+    title_decoration.setStyle(TableStyle([
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#667eea')),
+        ('LINEABOVE', (0, 0), (-1, 0), 4, colors.HexColor('#667eea')),
+    ]))
+    elements.append(title_decoration)
+    elements.append(Spacer(1, 0.4*inch))
+
     elements.append(Paragraph("Finastra Exotic Option Macro", title_style))
     elements.append(Paragraph("User Guide & Technical Documentation", subtitle_style))
-    elements.append(Spacer(1, 0.3*inch))
+    elements.append(Spacer(1, 0.2*inch))
 
-    # Executive Summary Box
-    summary_data = [[Paragraph("<b>Executive Summary</b><br/><br/>"
+    # Version badge
+    version_text = Paragraph("<font size=11 color='#6c757d'><b>Version 1.0</b> | January 2025</font>",
+                            ParagraphStyle('version', alignment=TA_CENTER))
+    elements.append(version_text)
+    elements.append(Spacer(1, 0.5*inch))
+
+    # Executive Summary Box with enhanced styling
+    summary_data = [[Paragraph("<font size=13 color='#667eea'><b>📋 Executive Summary</b></font><br/><br/>"
         "The Finastra Exotic Option Macro is an automated tool that processes exotic option deals "
         "between bank SWIFT messages and Finastra system exports. It reduces manual processing time "
         "from hours to minutes while ensuring accuracy in deal matching and template application."
         "<br/><br/>"
-        "<b>Key Benefits:</b><br/>"
-        "• <b>Speed</b>: Reduces processing time from hours to seconds<br/>"
-        "• <b>Accuracy</b>: Automated matching eliminates human error<br/>"
-        "• <b>Visibility</b>: Clear logging shows matched/unmatched deals with warnings<br/>"
-        "• <b>Compliance</b>: Ensures consistent template application", body_style)]]
+        "<font color='#667eea'><b>Key Benefits:</b></font><br/>"
+        "• <b>⚡ Speed</b>: Reduces processing time from hours to seconds<br/>"
+        "• <b>✓ Accuracy</b>: Automated matching eliminates human error<br/>"
+        "• <b>👁 Visibility</b>: Clear logging shows matched/unmatched deals with warnings<br/>"
+        "• <b>📊 Compliance</b>: Ensures consistent template application", body_style)]]
 
     summary_table = Table(summary_data, colWidths=[6.5*inch])
     summary_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f8f9fa')),
-        ('BOX', (0, 0), (-1, -1), 2, colors.HexColor('#667eea')),
-        ('LEFTPADDING', (0, 0), (-1, -1), 15),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 15),
-        ('TOPPADDING', (0, 0), (-1, -1), 15),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 15),
+        ('BACKGROUND', (0, 0), (-1, -1), colors.HexColor('#f0f4ff')),
+        ('BOX', (0, 0), (-1, -1), 3, colors.HexColor('#667eea')),
+        ('LEFTPADDING', (0, 0), (-1, -1), 20),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 20),
+        ('TOPPADDING', (0, 0), (-1, -1), 18),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 18),
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
     ]))
     elements.append(summary_table)
 
@@ -145,30 +221,36 @@ def create_pdf():
     elements.append(Spacer(1, 0.2*inch))
     elements.append(Paragraph("Business Value", heading2_style))
 
-    # Before/After comparison table
+    # Before/After comparison table with enhanced styling
+    header_before = ParagraphStyle('HeaderBefore', parent=body_style, fontSize=13, textColor=colors.white, fontName='Helvetica-Bold', alignment=TA_CENTER)
+    header_after = ParagraphStyle('HeaderAfter', parent=body_style, fontSize=13, textColor=colors.white, fontName='Helvetica-Bold', alignment=TA_CENTER)
+
     comparison_data = [
-        [Paragraph("<b>Before</b>", body_style), Paragraph("<b>After</b>", body_style)],
-        [Paragraph("Manual matching took several hours", body_style),
-         Paragraph("Same process completes in seconds", body_style)],
-        [Paragraph("Risk of errors in:<br/>• Identifying matching deals<br/>• Applying correct templates<br/>• Tracking unmatched deals", body_style),
-         Paragraph("• 100% accurate matching<br/>• Automatic template application<br/>• Clear audit trail via detailed logs", body_style)]
+        [Paragraph("❌ Before", header_before), Paragraph("✓ After", header_after)],
+        [Paragraph("<b>Manual Processing:</b><br/>• Several hours of work<br/>• High effort required", body_style),
+         Paragraph("<b>Automated Processing:</b><br/>• Completes in seconds<br/>• Minimal effort required", body_style)],
+        [Paragraph("<b>Risk Areas:</b><br/>• Identifying matching deals<br/>• Applying correct templates<br/>• Tracking unmatched deals<br/>• Human error in data entry", body_style),
+         Paragraph("<b>Automated Accuracy:</b><br/>• 100% accurate matching<br/>• Automatic template application<br/>• Complete audit trail<br/>• Error-free processing", body_style)]
     ]
 
     comparison_table = Table(comparison_data, colWidths=[3.25*inch, 3.25*inch])
     comparison_table.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#667eea')),
+        ('BACKGROUND', (0, 0), (0, 0), colors.HexColor('#dc3545')),
+        ('BACKGROUND', (1, 0), (1, 0), colors.HexColor('#198754')),
         ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
         ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 10),
+        ('FONTSIZE', (0, 0), (-1, -1), 10.5),
         ('BACKGROUND', (0, 1), (0, -1), colors.HexColor('#fff3cd')),
         ('BACKGROUND', (1, 1), (1, -1), colors.HexColor('#d1e7dd')),
-        ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#dee2e6')),
-        ('LEFTPADDING', (0, 0), (-1, -1), 10),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 10),
-        ('TOPPADDING', (0, 0), (-1, -1), 10),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
+        ('GRID', (0, 0), (-1, -1), 1.5, colors.HexColor('#dee2e6')),
+        ('BOX', (0, 0), (-1, -1), 2, colors.HexColor('#495057')),
+        ('LEFTPADDING', (0, 0), (-1, -1), 12),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 12),
+        ('TOPPADDING', (0, 0), (-1, -1), 12),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.HexColor('#fff9e6'), colors.HexColor('#e8f5e9')]),
     ]))
     elements.append(comparison_table)
 
@@ -221,76 +303,95 @@ def create_pdf():
     elements.append(Spacer(1, 0.2*inch))
     elements.append(Paragraph("Bank-Specific Template Transformations", heading3_style))
 
-    # Bank templates table with improved styling
+    # Bank templates table with enhanced styling and better readability
     header_style = ParagraphStyle(
         'TableHeader',
         parent=body_style,
-        fontSize=8,
+        fontSize=9,
         textColor=colors.white,
         alignment=TA_CENTER,
-        leading=10
+        leading=11,
+        fontName='Helvetica-Bold'
     )
 
     cell_style = ParagraphStyle(
         'TableCell',
         parent=body_style,
-        fontSize=8,
+        fontSize=8.5,
         alignment=TA_CENTER,
-        leading=10
+        leading=10.5
+    )
+
+    bank_name_style = ParagraphStyle(
+        'BankName',
+        parent=body_style,
+        fontSize=9,
+        alignment=TA_CENTER,
+        leading=11,
+        fontName='Helvetica-Bold'
     )
 
     bank_template_data = [
         [Paragraph("<b>Bank</b>", header_style),
          Paragraph("<b>Mode</b>", header_style),
-         Paragraph("<b>:14M:</b><br/><font size=6>Barrier Time<br/>Type</font>", header_style),
-         Paragraph("<b>:29O:</b><br/><font size=6>Continuous<br/>Time Period</font>", header_style),
-         Paragraph("<b>:29J:</b><br/><font size=6>Location/Time<br/>for Start Date</font>", header_style),
-         Paragraph("<b>:14O:</b><br/><font size=6>Barrier Det.<br/>Source</font>", header_style),
-         Paragraph("<b>:14N:</b><br/><font size=6>Spot<br/>Market</font>", header_style),
-         Paragraph("<b>:30I:</b><br/><font size=6>Barrier Monitor<br/>Period</font>", header_style)],
-        ["SOCGEN", "DISC", "→DISC",
-         Paragraph("→:29J:<br/>trim last 4", cell_style), "✓", "-", "-", "Smart"],
-        ["SOCGEN", "CONT", "-", "Remove", "-", "-", "-", "-"],
-        ["MLI", "DISC", "→DISC", "Remove", "-", "Add EXPI", "-", "Smart"],
-        ["MLI", "CONT", "-", "Remove", "-", "-", "Add GLOB", "-"],
-        ["BARCLAYS", "DISC", "→DISC",
-         Paragraph("→:29J:<br/>trim last 4", cell_style), "✓", "-", "-", "-"],
-        ["BARCLAYS", "CONT", "-", "-", "-", "-", "-", "-"],
-        ["CITI", "CONT", "-", "Remove", "-", "-", "-", "-"],
-        ["CITI", "DISC",
-         Paragraph("<i>Not<br/>impl.</i>", cell_style), "-", "-", "-", "-", "-"],
-        ["DEUT", "CONT", "-", "Remove", "-", "-", "Add GLOB", "Smart"],
-        ["DEUT", "DISC",
-         Paragraph("<i>Not<br/>impl.</i>", cell_style), "-", "-", "-", "-", "-"]
+         Paragraph("<b>:14M:</b><br/><font size=7>Barrier<br/>Time Type</font>", header_style),
+         Paragraph("<b>:29O:</b><br/><font size=7>Continuous<br/>Time Period</font>", header_style),
+         Paragraph("<b>:29J:</b><br/><font size=7>Location/Time<br/>Start Date</font>", header_style),
+         Paragraph("<b>:14O:</b><br/><font size=7>Barrier Det.<br/>Source</font>", header_style),
+         Paragraph("<b>:14N:</b><br/><font size=7>Spot<br/>Market</font>", header_style),
+         Paragraph("<b>:30I:</b><br/><font size=7>Barrier<br/>Monitor</font>", header_style)],
+        [Paragraph("<b>SOCGEN</b>", bank_name_style), "DISC", "→DISC",
+         Paragraph("→:29J:<br/><font size=7>trim last 4</font>", cell_style), "✓", "—", "—", "Smart"],
+        [Paragraph("<b>SOCGEN</b>", bank_name_style), "CONT", "—", "Remove", "—", "—", "—", "—"],
+        [Paragraph("<b>MLI</b>", bank_name_style), "DISC", "→DISC", "Remove", "—", "Add EXPI", "—", "Smart"],
+        [Paragraph("<b>MLI</b>", bank_name_style), "CONT", "—", "Remove", "—", "—", "Add GLOB", "—"],
+        [Paragraph("<b>BARCLAYS</b>", bank_name_style), "DISC", "→DISC",
+         Paragraph("→:29J:<br/><font size=7>trim last 4</font>", cell_style), "✓", "—", "—", "—"],
+        [Paragraph("<b>BARCLAYS</b>", bank_name_style), "CONT", "—", "—", "—", "—", "—", "—"],
+        [Paragraph("<b>CITI</b>", bank_name_style), "CONT", "—", "Remove", "—", "—", "—", "—"],
+        [Paragraph("<b>CITI</b>", bank_name_style), "DISC",
+         Paragraph("<i>Not impl.</i>", cell_style), "—", "—", "—", "—", "—"],
+        [Paragraph("<b>DEUT</b>", bank_name_style), "CONT", "—", "Remove", "—", "—", "Add GLOB", "Smart"],
+        [Paragraph("<b>DEUT</b>", bank_name_style), "DISC",
+         Paragraph("<i>Not impl.</i>", cell_style), "—", "—", "—", "—", "—"]
     ]
 
-    bank_template_table = Table(bank_template_data, colWidths=[0.68*inch, 0.48*inch, 0.68*inch, 0.95*inch, 0.85*inch, 0.72*inch, 0.62*inch, 0.77*inch])
+    bank_template_table = Table(bank_template_data, colWidths=[0.75*inch, 0.52*inch, 0.7*inch, 0.98*inch, 0.88*inch, 0.75*inch, 0.65*inch, 0.77*inch])
     bank_template_table.setStyle(TableStyle([
-        # Header row styling
+        # Header row styling with gradient effect
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#495057')),
         ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, 0), 8),
+        ('FONTSIZE', (0, 0), (-1, 0), 9),
         ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
 
-        # Data rows - color coded by bank (both DISC and CONT same color)
-        ('BACKGROUND', (0, 1), (-1, 2), colors.HexColor('#e8eaf6')),   # SOCGEN (both rows)
-        ('BACKGROUND', (0, 3), (-1, 4), colors.HexColor('#fff9e6')),   # MLI (both rows)
-        ('BACKGROUND', (0, 5), (-1, 6), colors.HexColor('#e8f5e9')),   # BARCLAYS (both rows)
-        ('BACKGROUND', (0, 7), (-1, 8), colors.HexColor('#fff3e0')),   # CITI (both rows)
-        ('BACKGROUND', (0, 9), (-1, 10), colors.HexColor('#e0f2f1')),  # DEUT (both rows)
+        # Data rows - improved color coding by bank
+        ('BACKGROUND', (0, 1), (-1, 2), colors.HexColor('#e3f2fd')),   # SOCGEN (light blue)
+        ('BACKGROUND', (0, 3), (-1, 4), colors.HexColor('#fff9e6')),   # MLI (light yellow)
+        ('BACKGROUND', (0, 5), (-1, 6), colors.HexColor('#e8f5e9')),   # BARCLAYS (light green)
+        ('BACKGROUND', (0, 7), (-1, 8), colors.HexColor('#ffe0b2')),   # CITI (light orange)
+        ('BACKGROUND', (0, 9), (-1, 10), colors.HexColor('#e0f2f1')),  # DEUT (light teal)
 
-        # Bank names bold
-        ('FONTNAME', (0, 1), (0, -1), 'Helvetica-Bold'),
+        # Alternating row emphasis within banks
+        ('LINEBELOW', (0, 2), (-1, 2), 1.5, colors.HexColor('#bdbdbd')),
+        ('LINEBELOW', (0, 4), (-1, 4), 1.5, colors.HexColor('#bdbdbd')),
+        ('LINEBELOW', (0, 6), (-1, 6), 1.5, colors.HexColor('#bdbdbd')),
+        ('LINEBELOW', (0, 8), (-1, 8), 1.5, colors.HexColor('#bdbdbd')),
 
-        ('FONTSIZE', (0, 1), (-1, -1), 8),
-        ('GRID', (0, 0), (-1, -1), 0.5, colors.HexColor('#bdbdbd')),
-        ('BOX', (0, 0), (-1, -1), 1.5, colors.HexColor('#495057')),
-        ('LEFTPADDING', (0, 0), (-1, -1), 5),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 5),
-        ('TOPPADDING', (0, 0), (-1, -1), 8),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        # Font styling
+        ('FONTSIZE', (0, 1), (-1, -1), 8.5),
+
+        # Grid and borders
+        ('GRID', (0, 0), (-1, -1), 0.75, colors.HexColor('#bdbdbd')),
+        ('BOX', (0, 0), (-1, -1), 2, colors.HexColor('#495057')),
+        ('LINEBELOW', (0, 0), (-1, 0), 2, colors.HexColor('#495057')),
+
+        # Padding for better spacing
+        ('LEFTPADDING', (0, 0), (-1, -1), 6),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 6),
+        ('TOPPADDING', (0, 0), (-1, -1), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
     ]))
     elements.append(bank_template_table)
 
@@ -336,27 +437,52 @@ def create_pdf():
     elements.append(Paragraph("<b>Purpose</b>: Match bank SWIFT messages with our CALL/PUT files to extract matching TGBVs.", body_style))
     elements.append(Paragraph("<b>Instructions:</b>", body_style))
 
+    # Enhanced step 1 table with better visual hierarchy
+    step_num_style = ParagraphStyle(
+        'StepNumber',
+        parent=body_style,
+        fontSize=16,
+        textColor=colors.white,
+        fontName='Helvetica-Bold',
+        alignment=TA_CENTER
+    )
+
     step1_data = [
-        ["1", Paragraph("<b>Required Files</b><br/>• Export all exotic option deals to get Export_*.sft file<br/>• Exotic Call file: MisysExotic_Call_*.txt<br/>• Exotic PUT file: MisysExotic_Put_*.txt", body_style)],
-        ["2", Paragraph("<b>Run Matching</b><br/>• Launch the Finastra Exotic Macro application<br/>• Drag and drop all 3 files into the Step 1 drop zone<br/>• Click \"Generate TXT\"", body_style)],
-        ["3", Paragraph("<b>Review Results</b><br/>• Click \"View Log\" to see detailed matching report<br/>• Click \"Copy References\" to copy TGBV reference numbers<br/>• Output file saved to: Desktop\\Finastra Output\\MisysExotic_Call_*.txt", body_style)],
-        ["4", Paragraph("<b>Upload to Finastra</b><br/>• Import the matched output .txt file back into Finastra", body_style)]
+        [Paragraph("1", step_num_style),
+         Paragraph("<b>📁 Required Files</b><br/>"
+                  "• Export all exotic option deals to get <font face='Courier'>Export_*.sft</font> file<br/>"
+                  "• Exotic Call file: <font face='Courier'>MisysExotic_Call_*.txt</font><br/>"
+                  "• Exotic PUT file: <font face='Courier'>MisysExotic_Put_*.txt</font>", body_style)],
+        [Paragraph("2", step_num_style),
+         Paragraph("<b>▶ Run Matching</b><br/>"
+                  "• Launch the Finastra Exotic Macro application<br/>"
+                  "• Drag and drop all 3 files into the <b>Step 1</b> drop zone<br/>"
+                  "• Click <b>\"Generate TXT\"</b> button", body_style)],
+        [Paragraph("3", step_num_style),
+         Paragraph("<b>📊 Review Results</b><br/>"
+                  "• Click <b>\"View Log\"</b> to see detailed matching report<br/>"
+                  "• Click <b>\"Copy References\"</b> to copy TGBV reference numbers<br/>"
+                  "• Output file saved to: <font face='Courier'>Desktop\\Finastra Output\\MisysExotic_Call_*.txt</font>", body_style)],
+        [Paragraph("4", step_num_style),
+         Paragraph("<b>⬆ Upload to Finastra</b><br/>"
+                  "• Import the matched output .txt file back into Finastra system", body_style)]
     ]
 
-    step1_table = Table(step1_data, colWidths=[0.4*inch, 6.1*inch])
+    step1_table = Table(step1_data, colWidths=[0.5*inch, 6.0*inch])
     step1_table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#667eea')),
         ('TEXTCOLOR', (0, 0), (0, -1), colors.white),
         ('ALIGN', (0, 0), (0, -1), 'CENTER'),
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (0, -1), 12),
-        ('BACKGROUND', (1, 0), (1, -1), colors.HexColor('#f8f9fa')),
-        ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#dee2e6')),
-        ('LEFTPADDING', (0, 0), (-1, -1), 10),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 10),
-        ('TOPPADDING', (0, 0), (-1, -1), 10),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
+        ('FONTSIZE', (0, 0), (0, -1), 16),
+        ('ROWBACKGROUNDS', (1, 0), (1, -1), [colors.HexColor('#f8f9fa'), colors.white]),
+        ('GRID', (0, 0), (-1, -1), 1.5, colors.HexColor('#dee2e6')),
+        ('BOX', (0, 0), (-1, -1), 2, colors.HexColor('#667eea')),
+        ('LEFTPADDING', (0, 0), (-1, -1), 12),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 12),
+        ('TOPPADDING', (0, 0), (-1, -1), 14),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 14),
     ]))
     elements.append(step1_table)
 
@@ -365,27 +491,42 @@ def create_pdf():
     elements.append(Paragraph("<b>Purpose</b>: Apply bank-specific templates to deals that weren't matched in Step 1.", body_style))
     elements.append(Paragraph("<b>Instructions:</b>", body_style))
 
+    # Enhanced step 2 table matching step 1 style
     step2_data = [
-        ["1", Paragraph("<b>Export Unmatched Deals</b><br/>• In Finastra, filter for unmatched deals<br/>• Export these unmatched deals to new Export_*.sft file", body_style)],
-        ["2", Paragraph("<b>Run Template Processing</b><br/>• Drag and drop the SFT file into Step 2 drop zone<br/>• Click \"FIX\"<br/>• System applies appropriate templates based on bank identifiers", body_style)],
-        ["3", Paragraph("<b>Review Results</b><br/>• Click \"View Log\" to see processing details<br/>• Status shows how many deals were kept vs. dropped<br/>• Output file saved to: Desktop\\Finastra Output\\", body_style)],
-        ["4", Paragraph("<b>Upload to Finastra</b><br/>• Import the processed file back into Finastra", body_style)]
+        [Paragraph("1", step_num_style),
+         Paragraph("<b>📤 Export Unmatched Deals</b><br/>"
+                  "• In Finastra, filter for unmatched deals<br/>"
+                  "• Export these unmatched deals to new <font face='Courier'>Export_*.sft</font> file", body_style)],
+        [Paragraph("2", step_num_style),
+         Paragraph("<b>🔧 Run Template Processing</b><br/>"
+                  "• Drag and drop the SFT file into <b>Step 2</b> drop zone<br/>"
+                  "• Click <b>\"FIX\"</b> button<br/>"
+                  "• System applies appropriate templates based on bank identifiers", body_style)],
+        [Paragraph("3", step_num_style),
+         Paragraph("<b>📊 Review Results</b><br/>"
+                  "• Click <b>\"View Log\"</b> to see processing details<br/>"
+                  "• Status shows how many deals were kept vs. dropped<br/>"
+                  "• Output file saved to: <font face='Courier'>Desktop\\Finastra Output\\</font>", body_style)],
+        [Paragraph("4", step_num_style),
+         Paragraph("<b>⬆ Upload to Finastra</b><br/>"
+                  "• Import the processed file back into Finastra system", body_style)]
     ]
 
-    step2_table = Table(step2_data, colWidths=[0.4*inch, 6.1*inch])
+    step2_table = Table(step2_data, colWidths=[0.5*inch, 6.0*inch])
     step2_table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#198754')),
         ('TEXTCOLOR', (0, 0), (0, -1), colors.white),
         ('ALIGN', (0, 0), (0, -1), 'CENTER'),
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
         ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (0, -1), 12),
-        ('BACKGROUND', (1, 0), (1, -1), colors.HexColor('#f8f9fa')),
-        ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#dee2e6')),
-        ('LEFTPADDING', (0, 0), (-1, -1), 10),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 10),
-        ('TOPPADDING', (0, 0), (-1, -1), 10),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
+        ('FONTSIZE', (0, 0), (0, -1), 16),
+        ('ROWBACKGROUNDS', (1, 0), (1, -1), [colors.HexColor('#f8f9fa'), colors.white]),
+        ('GRID', (0, 0), (-1, -1), 1.5, colors.HexColor('#dee2e6')),
+        ('BOX', (0, 0), (-1, -1), 2, colors.HexColor('#198754')),
+        ('LEFTPADDING', (0, 0), (-1, -1), 12),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 12),
+        ('TOPPADDING', (0, 0), (-1, -1), 14),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 14),
     ]))
     elements.append(step2_table)
 
@@ -397,58 +538,96 @@ def create_pdf():
     elements.append(Paragraph("Matching Criteria", heading2_style))
     elements.append(Paragraph("The system compares these SWIFT message fields:", body_style))
 
+    # Enhanced matching criteria table
+    table_header_style = ParagraphStyle(
+        'TableHeaderWhite',
+        parent=body_style,
+        fontSize=11,
+        textColor=colors.white,
+        fontName='Helvetica-Bold',
+        alignment=TA_LEFT
+    )
+
     criteria_data = [
-        [Paragraph("<b>Field</b>", body_style), Paragraph("<b>Description</b>", body_style), Paragraph("<b>SWIFT Tag</b>", body_style)],
-        ["Party A", "Counterparty BIC/Name", ":82A:"],
-        ["Direction", "Buy/Sell", ":17V:"],
-        ["Call Amount", "Call currency amount", ":33B:"],
-        ["Put Amount", "Put currency amount", ":32B:"],
-        ["Expiry Date", "Option expiration date", ":30X:"],
-        ["Settlement", "Final settlement date", ":30F:"]
+        [Paragraph("<b>Field</b>", table_header_style),
+         Paragraph("<b>Description</b>", table_header_style),
+         Paragraph("<b>SWIFT Tag</b>", table_header_style)],
+        [Paragraph("<b>Party A</b>", body_style), "Counterparty BIC/Name", Paragraph("<font face='Courier'><b>:82A:</b></font>", body_style)],
+        [Paragraph("<b>Direction</b>", body_style), "Buy/Sell indicator", Paragraph("<font face='Courier'><b>:17V:</b></font>", body_style)],
+        [Paragraph("<b>Call Amount</b>", body_style), "Call currency and amount", Paragraph("<font face='Courier'><b>:33B:</b></font>", body_style)],
+        [Paragraph("<b>Put Amount</b>", body_style), "Put currency and amount", Paragraph("<font face='Courier'><b>:32B:</b></font>", body_style)],
+        [Paragraph("<b>Expiry Date</b>", body_style), "Option expiration date", Paragraph("<font face='Courier'><b>:30X:</b></font>", body_style)],
+        [Paragraph("<b>Settlement</b>", body_style), "Final settlement date", Paragraph("<font face='Courier'><b>:30F:</b></font>", body_style)]
     ]
 
-    criteria_table = Table(criteria_data, colWidths=[1.5*inch, 3*inch, 2*inch])
+    criteria_table = Table(criteria_data, colWidths=[1.5*inch, 3.2*inch, 1.8*inch])
     criteria_table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#667eea')),
         ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-        ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
+        ('ALIGN', (0, 0), (0, -1), 'LEFT'),
+        ('ALIGN', (1, 0), (1, -1), 'LEFT'),
+        ('ALIGN', (2, 0), (2, -1), 'CENTER'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 10),
-        ('BACKGROUND', (0, 1), (-1, -1), colors.HexColor('#f8f9fa')),
+        ('FONTSIZE', (0, 0), (-1, -1), 10.5),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.HexColor('#f8f9fa'), colors.white]),
         ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#dee2e6')),
-        ('LEFTPADDING', (0, 0), (-1, -1), 10),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 10),
-        ('TOPPADDING', (0, 0), (-1, -1), 8),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ('BOX', (0, 0), (-1, -1), 2, colors.HexColor('#667eea')),
+        ('LINEBELOW', (0, 0), (-1, 0), 2, colors.HexColor('#667eea')),
+        ('LEFTPADDING', (0, 0), (-1, -1), 12),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 12),
+        ('TOPPADDING', (0, 0), (-1, -1), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
     ]))
     elements.append(criteria_table)
 
     elements.append(Spacer(1, 0.2*inch))
     elements.append(Paragraph("Warning Types", heading2_style))
 
+    # Enhanced warning types table
+    warning_header_style = ParagraphStyle(
+        'WarningHeader',
+        parent=body_style,
+        fontSize=11,
+        textColor=colors.white,
+        fontName='Helvetica-Bold',
+        alignment=TA_LEFT
+    )
+
     warning_data = [
-        [Paragraph("<b>Warning</b>", body_style), Paragraph("<b>Meaning</b>", body_style), Paragraph("<b>Action Required</b>", body_style)],
-        ["Direction Mismatch", "Buy/Sell differs", "Verify correct direction"],
-        ["Amounts Swapped", "Call/Put amounts reversed", "Check if currencies are swapped"],
-        ["Dates Swapped", "Day/Month reversed", "Verify correct date format"],
-        ["Date Difference", "1-3 day variance in one date", "Confirm correct settlement/expiry date"]
+        [Paragraph("<b>⚠ Warning Type</b>", warning_header_style),
+         Paragraph("<b>Meaning</b>", warning_header_style),
+         Paragraph("<b>Action Required</b>", warning_header_style)],
+        [Paragraph("<b>Direction Mismatch</b>", body_style),
+         "Buy/Sell indicator differs between systems",
+         "Verify correct direction in Finastra"],
+        [Paragraph("<b>Amounts Swapped</b>", body_style),
+         "Call/Put amounts appear reversed",
+         "Check if currency pairs are swapped"],
+        [Paragraph("<b>Dates Swapped</b>", body_style),
+         "Day and month appear reversed (e.g., 2/7 vs 7/2)",
+         "Verify correct date format with bank"],
+        [Paragraph("<b>Date Difference</b>", body_style),
+         "One date differs by 1-3 days",
+         "Confirm settlement/expiry date accuracy"]
     ]
 
-    warning_table = Table(warning_data, colWidths=[1.7*inch, 2.3*inch, 2.5*inch])
+    warning_table = Table(warning_data, colWidths=[1.8*inch, 2.4*inch, 2.3*inch])
     warning_table.setStyle(TableStyle([
         ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#fd7e14')),
         ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
         ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
         ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 10),
-        ('BACKGROUND', (0, 1), (-1, -1), colors.HexColor('#fff3cd')),
+        ('FONTSIZE', (0, 0), (-1, -1), 10.5),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.HexColor('#fff3cd'), colors.HexColor('#fffaeb')]),
         ('GRID', (0, 0), (-1, -1), 1, colors.HexColor('#dee2e6')),
-        ('LEFTPADDING', (0, 0), (-1, -1), 10),
-        ('RIGHTPADDING', (0, 0), (-1, -1), 10),
-        ('TOPPADDING', (0, 0), (-1, -1), 8),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 8),
+        ('BOX', (0, 0), (-1, -1), 2, colors.HexColor('#fd7e14')),
+        ('LINEBELOW', (0, 0), (-1, 0), 2, colors.HexColor('#fd7e14')),
+        ('LEFTPADDING', (0, 0), (-1, -1), 12),
+        ('RIGHTPADDING', (0, 0), (-1, -1), 12),
+        ('TOPPADDING', (0, 0), (-1, -1), 10),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 10),
     ]))
     elements.append(warning_table)
 
@@ -472,8 +651,8 @@ def create_pdf():
     ]))
     elements.append(footer_table)
 
-    # Build PDF
-    doc.build(elements)
+    # Build PDF with custom canvas for page numbers
+    doc.build(elements, canvasmaker=NumberedCanvas)
     print(f"✓ PDF created: {filename}")
     return filename
 
