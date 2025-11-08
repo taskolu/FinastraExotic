@@ -1,0 +1,63 @@
+========================================
+BUILD INSTRUCTIONS FOR EXE
+========================================
+
+PREREQUISITES:
+--------------
+1. Install PyInstaller:
+   pip install pyinstaller
+
+2. Make sure all dependencies are installed:
+   pip install PyQt6 pywin32
+
+
+BUILD COMMAND:
+--------------
+Run this command in the project folder:
+
+   pyinstaller build_exe.spec
+
+
+OUTPUT:
+-------
+The executable will be created in the "dist" folder:
+   dist/Finastra Exotic Option Macro.exe
+
+This is a SINGLE FILE executable that:
+✓ Includes the icon
+✓ No terminal window
+✓ Fast startup
+✓ All dependencies bundled
+
+
+OPTIMIZATION TIPS:
+------------------
+The spec file already:
+✓ Excludes unnecessary libraries (matplotlib, numpy, pandas, PIL, tkinter)
+✓ Uses UPX compression for smaller file size
+✓ Bundles everything into one file
+✓ Sets console=False (no black window)
+
+
+TESTING:
+--------
+After building:
+1. Go to dist folder
+2. Double-click "Finastra Exotic Option Macro.exe"
+3. Should launch with icon, no terminal window
+
+
+TROUBLESHOOTING:
+----------------
+If the build is slow or the file is large:
+- The spec file already excludes heavy libraries
+- First run is slow, subsequent runs are fast
+- File size should be ~30-50MB (acceptable for bundled PyQt6 app)
+
+If icon doesn't show:
+- Make sure icon.ico exists in the project folder
+- Windows may cache icons - restart Explorer or reboot
+
+If terminal window appears:
+- Make sure console=False in the spec file
+- Rebuild with: pyinstaller build_exe.spec --clean
