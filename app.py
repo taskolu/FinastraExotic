@@ -1235,13 +1235,17 @@ def convert_29_to_29J_normalized(line: str, bank: str, mode: str):
     return line
 
 def trim_30I_last9(line: str):
-    """Trim last 9 chars from :30I: value."""
+    """Trim last 9 chars from :30I: value (only when it's in the full 'date1/date2' paired format)."""
     s = line.lstrip()
     indent = line[:len(line)-len(s)]
     eol = _eol_of(line)
     if s.startswith(":30I:"):
         body = s[len(":30I:"):].rstrip("\r\n")
-        trimmed = body[:-9] if len(body) >= 9 else ""
+        if "/" in body and len(body) >= 9:
+            trimmed = body[:-9]
+        else:
+            # Already short/trimmed - leave unchanged to avoid producing an empty value
+            trimmed = body
         return f"{indent}:30I:{trimmed}{eol}"
     return line
 
@@ -1415,9 +1419,54 @@ def tpl_barclays_cont(lines, log):
     log.append("    - BARCLAYS CONT: no changes")
     return list(lines)
 
-def tpl_deut_disc(lines, log):
-    log.append("    - DEUT DISC: (placeholder)")
-    return list(lines)
+def tpl_deut_disc(lines, log, their_lines=None):
+    """DEUT DISC: 14M->DISC, add 14O:EXPI, remove 29O, conditionally trim :30I:"""
+    # Pre-scan to avoid duplicate :14O:EXPI
+    has_14o_expi = any((_tag_value(ln, "14O") or "").strip().upper() == "EXPI" for ln in lines)
+    out, inserted_14o = [], False
+    removed = 0
+
+    # Check if THEIR side has trimmed :30I:
+    trim_30i = should_trim_30I(their_lines) if their_lines else False
+
+    for ln in lines:
+        s = ln.lstrip()
+        indent = ln[:len(ln)-len(s)]
+        eol = _eol_of(ln)
+
+        # (1) :14M: -> DISC & (2) add :14O:EXPI under first 14M if not already present
+        if _tag_value(ln, "14M") is not None:
+            out.append(f"{indent}:14M:DISC{eol}")
+            if not has_14o_expi and not inserted_14o:
+                out.append(f"{indent}:14O:EXPI{eol}")
+                inserted_14o = True
+                has_14o_expi = True
+                log.append("    - :14M: -> DISC and inserted :14O:EXPI under it")
+            else:
+                log.append("    - :14M: -> DISC (no new :14O:EXPI inserted)")
+            continue
+
+        # (3) remove :29O:
+        if s.startswith(":29O:"):
+            removed += 1
+            log.append(f"    - removed :29O: line")
+            continue
+
+        # (4) Conditionally trim :30I: (only if THEIR has trimmed)
+        if s.startswith(":30I:") and trim_30i:
+            before = ln.rstrip("\r\n")
+            after = trim_30I_last9(ln).rstrip("\r\n")
+            out.append(after + _eol_of(ln))
+            if before != after:
+                log.append(f"    - 30I trim last9 (THEIR has trimmed) -> {after}")
+            else:
+                log.append("    - 30I unchanged")
+            continue
+
+        out.append(ln)
+
+    log.append(f"    - DEUT DISC: removed {removed} :29O:, inserted :14O:EXPI={inserted_14o}, trimmed :30I:={trim_30i}")
+    return out
 
 def tpl_deut_cont(lines, log, their_lines=None):
     """DEUT CONT: Remove :29O:, add :14N:GLOB, conditionally trim :30I:"""
@@ -1490,7 +1539,7 @@ def apply_bank_template(lines, bank: str, mode: str, log, their_lines=None):
     if bank == "BARCLAYS":
         return tpl_barclays_disc(lines, log) if mode == "DISC" else tpl_barclays_cont(lines, log)
     if bank == "DEUT":
-        return tpl_deut_disc(lines, log) if mode == "DISC" else tpl_deut_cont(lines, log, their_lines)
+        return tpl_deut_disc(lines, log, their_lines) if mode == "DISC" else tpl_deut_cont(lines, log, their_lines)
     if bank == "CITI":
         return tpl_citi_disc(lines, log) if mode == "DISC" else tpl_citi_cont(lines, log)
     log.append("    - UNKNOWN bank: no changes")
