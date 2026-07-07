@@ -82,6 +82,7 @@ THEIR_82A_TO_OUR_CPT = {
     "SOGEFRPPHCM": "SOGEFRPPHCM",
     "DEUTDEFFSIP": "DEUNYK",
     "BOFMCAT2FXM": "BMMA",
+    "CHASDEFX": "CHASDEFX",
 }
 
 def parse_csv_line(line: str):
