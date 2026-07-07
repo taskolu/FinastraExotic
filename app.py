@@ -85,6 +85,43 @@ THEIR_82A_TO_OUR_CPT = {
     "CHASDEFX": "CHASDEFX",
 }
 
+def _load_extra_counterparties():
+    """
+    Merge extra counterparty mappings from counterparties.txt next to the app.
+    File format (one mapping per line, '#' starts a comment):
+        BIC_IN_82A = CSV_COLUMN_F_CODE
+    Example:
+        CHASDEFX = CHASDEFX
+        RBCAXXXX = RBCA
+    Lets new banks be added without touching the code (works for the
+    packaged .exe too - just edit the text file and rerun).
+    """
+    import sys
+    if getattr(sys, "frozen", False):
+        app_dir = os.path.dirname(sys.executable)  # PyInstaller exe
+    else:
+        app_dir = os.path.dirname(os.path.abspath(__file__))
+    cfg = os.path.join(app_dir, "counterparties.txt")
+    if not os.path.exists(cfg):
+        return
+    try:
+        with open(cfg, "r", encoding="utf-8-sig", errors="replace") as f:
+            for line in f:
+                line = line.split("#", 1)[0].strip()
+                if not line:
+                    continue
+                for sep in ("=", "\t", ","):
+                    if sep in line:
+                        bic, cpt = line.split(sep, 1)
+                        bic, cpt = bic.strip().upper(), cpt.strip()
+                        if bic and cpt:
+                            THEIR_82A_TO_OUR_CPT[bic] = cpt
+                        break
+    except Exception:
+        pass  # a malformed config file must never break processing
+
+_load_extra_counterparties()
+
 def parse_csv_line(line: str):
     """Parse tab-separated CSV line into columns."""
     return line.rstrip("\r\n").split("\t")

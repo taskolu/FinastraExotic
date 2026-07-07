@@ -1,0 +1,18 @@
+# Extra counterparty mappings for the CSV Matcher.
+# One per line:   BIC_FROM_82A = CODE_IN_CSV_COLUMN_F
+# Lines starting with # are comments. Edit in Notepad, save, rerun the app.
+# The BIC only needs to be *contained* in the :82A: value, so a short
+# prefix like BARCGB5G also covers BARCGB5GXXX.
+#
+# Built into the app already (no need to repeat here):
+#   BARCGB5G     = BARNYK
+#   CITIIE2XXXX  = CITIIE2X
+#   MLILGB5XGRC  = MLILGB5X
+#   SOGEFRPPHCM  = SOGEFRPPHCM
+#   DEUTDEFFSIP  = DEUNYK
+#   BOFMCAT2FXM  = BMMA
+#   CHASDEFX     = CHASDEFX
+#
+# Add new banks below, e.g.:
+# MSLNGB2XFXO = MSLNGB2XFXO
+# MACQAU2SXXX = MACQAU2SXXX
