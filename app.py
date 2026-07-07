@@ -1103,6 +1103,7 @@ OUR_87A_MAP = {
     "MLILGB5X":    "MLI",   # broader match
     "SOGEFRPPHCM": "SOCGEN",
     "DEUTDEFFSIP": "DEUT",
+    "CHASDEFX":    "CHASE",  # matches CHASDEFXXXX too (substring)
 }
 THEIR_82A_MAP = {
     "BARCGB5G":    "BARCLAYS",
@@ -1111,6 +1112,7 @@ THEIR_82A_MAP = {
     "MLILGB5X":    "MLI",   # broader match
     "SOGEFRPPHCM": "SOCGEN",
     "DEUTDEFFSIP": "DEUT",
+    "CHASDEFX":    "CHASE",
 }
 
 def bank_from_87A(lines):
@@ -1258,7 +1260,7 @@ def convert_29_to_29J_normalized(line: str, bank: str, mode: str):
         else:
             return f"{indent}:29J:{new_right}{eol}"
 
-    if bank == "BARCLAYS" and mode == "DISC":
+    if bank in ("BARCLAYS", "CHASE") and mode == "DISC":
         if s.startswith(":29O:"):
             return convert_body(":29O:")
         return line
@@ -1568,6 +1570,60 @@ def tpl_citi_disc(lines, log):
     log.append("    - CITI DISC: (placeholder)")
     return list(lines)
 
+def tpl_chase_disc(lines, log, their_lines=None):
+    """
+    CHASE DISC (built from Finastra field-matching screen evidence):
+      - :14M: -> DISC
+      - :29O:USNY/10001000 -> :29J:USNY/1000 (trim last 4)
+      - conditionally trim :30I: (when THEIR side has single-date format)
+      - :84A: align branch suffix to THEIR (CHASDEFXXXX -> CHASDEFX)
+    """
+    trim_30i = should_trim_30I(their_lines) if their_lines else False
+    their_84a = _first_value(their_lines, "84A") if their_lines else None
+
+    out = []
+    for ln in lines:
+        s = ln.lstrip()
+        indent = ln[:len(ln)-len(s)]
+        eol = _eol_of(ln)
+
+        if _tag_value(ln, "14M") is not None:
+            out.append(f"{indent}:14M:DISC{eol}")
+            log.append("    - :14M: -> DISC")
+            continue
+
+        if s.startswith(":29O:"):
+            before = ln.rstrip("\r\n")
+            after = convert_29_to_29J_normalized(ln, "CHASE", "DISC").rstrip("\r\n")
+            out.append(after + eol)
+            log.append(f"    - 29O -> 29J normalized -> {after}" if before != after else "    - 29O unchanged")
+            continue
+
+        if s.startswith(":30I:") and trim_30i:
+            before = ln.rstrip("\r\n")
+            after = trim_30I_last9(ln).rstrip("\r\n")
+            out.append(after + eol)
+            log.append(f"    - 30I trim last9 (THEIR has trimmed) -> {after}" if before != after else "    - 30I unchanged")
+            continue
+
+        # Align :84A: branch suffix with THEIR (e.g. CHASDEFXXXX -> CHASDEFX)
+        v84 = _tag_value(ln, "84A")
+        if v84 is not None and their_84a:
+            ours = v84.strip()
+            if ours != their_84a and ours.startswith(their_84a):
+                out.append(f"{indent}:84A:{their_84a}{eol}")
+                log.append(f"    - :84A: {ours} -> {their_84a} (aligned to THEIR)")
+                continue
+
+        out.append(ln)
+
+    log.append(f"    - CHASE DISC: trimmed :30I:={trim_30i}")
+    return out
+
+def tpl_chase_cont(lines, log):
+    log.append("    - CHASE CONT: no changes (no reference sample yet)")
+    return list(lines)
+
 def apply_bank_template(lines, bank: str, mode: str, log, their_lines=None):
     """Route to appropriate bank template with optional their_lines for smart :30I: trimming."""
     if bank == "SOCGEN":
@@ -1580,6 +1636,8 @@ def apply_bank_template(lines, bank: str, mode: str, log, their_lines=None):
         return tpl_deut_disc(lines, log, their_lines) if mode == "DISC" else tpl_deut_cont(lines, log, their_lines)
     if bank == "CITI":
         return tpl_citi_disc(lines, log) if mode == "DISC" else tpl_citi_cont(lines, log)
+    if bank == "CHASE":
+        return tpl_chase_disc(lines, log, their_lines) if mode == "DISC" else tpl_chase_cont(lines, log)
     log.append("    - UNKNOWN bank: no changes")
     return list(lines)
 
