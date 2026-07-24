@@ -1460,9 +1460,13 @@ def tpl_barclays_cont(lines, log):
     return list(lines)
 
 def tpl_deut_disc(lines, log, their_lines=None):
-    """DEUT DISC: 14M->DISC, add 14O:EXPI, remove 29O, conditionally trim :30I:"""
-    # Pre-scan to avoid duplicate :14O:EXPI
-    has_14o_expi = any((_tag_value(ln, "14O") or "").strip().upper() == "EXPI" for ln in lines)
+    """
+    DEUT DISC: 14M->DISC, force 14O:SERS (DEUT's raw booking export always
+    ships with :14O:EXPI baked in, but every DEUT confirmation on the wire
+    uses SERS - confirmed against ~150 live DEUT DISC confirmations, none
+    of which used EXPI), remove 29O, conditionally trim :30I:.
+    """
+    has_14o = any(_tag_value(ln, "14O") is not None for ln in lines)
     out, inserted_14o = [], False
     removed = 0
 
@@ -1474,16 +1478,27 @@ def tpl_deut_disc(lines, log, their_lines=None):
         indent = ln[:len(ln)-len(s)]
         eol = _eol_of(ln)
 
-        # (1) :14M: -> DISC & (2) add :14O:EXPI under first 14M if not already present
+        # (1) :14M: -> DISC & (2) insert :14O:SERS under it if not already present
         if _tag_value(ln, "14M") is not None:
             out.append(f"{indent}:14M:DISC{eol}")
-            if not has_14o_expi and not inserted_14o:
-                out.append(f"{indent}:14O:EXPI{eol}")
+            if not has_14o and not inserted_14o:
+                out.append(f"{indent}:14O:SERS{eol}")
                 inserted_14o = True
-                has_14o_expi = True
-                log.append("    - :14M: -> DISC and inserted :14O:EXPI under it")
+                has_14o = True
+                log.append("    - :14M: -> DISC and inserted :14O:SERS under it")
             else:
-                log.append("    - :14M: -> DISC (no new :14O:EXPI inserted)")
+                log.append("    - :14M: -> DISC")
+            continue
+
+        # (2b) force any existing :14O: value to SERS (raw export often ships EXPI)
+        v14o = _tag_value(ln, "14O")
+        if v14o is not None:
+            current = v14o.strip().upper()
+            if current != "SERS":
+                out.append(f"{indent}:14O:SERS{eol}")
+                log.append(f"    - :14O: {current} -> SERS")
+            else:
+                out.append(ln)
             continue
 
         # (3) remove :29O:
@@ -1505,7 +1520,7 @@ def tpl_deut_disc(lines, log, their_lines=None):
 
         out.append(ln)
 
-    log.append(f"    - DEUT DISC: removed {removed} :29O:, inserted :14O:EXPI={inserted_14o}, trimmed :30I:={trim_30i}")
+    log.append(f"    - DEUT DISC: removed {removed} :29O:, inserted :14O:SERS={inserted_14o}, trimmed :30I:={trim_30i}")
     return out
 
 def tpl_deut_cont(lines, log, their_lines=None):
