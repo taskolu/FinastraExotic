@@ -1635,9 +1635,43 @@ def tpl_chase_disc(lines, log, their_lines=None):
     log.append(f"    - CHASE DISC: trimmed :30I:={trim_30i}")
     return out
 
-def tpl_chase_cont(lines, log):
-    log.append("    - CHASE CONT: no changes (no reference sample yet)")
-    return list(lines)
+def tpl_chase_cont(lines, log, their_lines=None):
+    """
+    CHASE CONT (built from Finastra's field-matching screen for TGBV 974000,
+    which reported exactly two mismatches against Chase's confirmation):
+      - remove :29O: - Chase sends CONT with an empty Continuous Time Period,
+        so ours must be absent too (same as SOCGEN/CITI/MLI/DEUT CONT)
+      - :84A: align branch suffix to THEIR (CHASDEFXXXX -> CHASDEFX)
+    :30I: is deliberately left alone: both sides carry the full
+    'tradeDate/expiryDate' window and it already matches.
+    """
+    their_84a = _first_value(their_lines, "84A") if their_lines else None
+    out, removed = [], 0
+
+    for ln in lines:
+        s = ln.lstrip()
+        indent = ln[:len(ln)-len(s)]
+        eol = _eol_of(ln)
+
+        # (1) remove :29O: (THEIR Continuous Time Period is empty)
+        if s.startswith(":29O:"):
+            removed += 1
+            log.append("    - removed :29O: line")
+            continue
+
+        # (2) Align :84A: branch suffix with THEIR (e.g. CHASDEFXXXX -> CHASDEFX)
+        v84 = _tag_value(ln, "84A")
+        if v84 is not None and their_84a:
+            ours = v84.strip()
+            if ours != their_84a and ours.startswith(their_84a):
+                out.append(f"{indent}:84A:{their_84a}{eol}")
+                log.append(f"    - :84A: {ours} -> {their_84a} (aligned to THEIR)")
+                continue
+
+        out.append(ln)
+
+    log.append(f"    - CHASE CONT: removed {removed} :29O:")
+    return out
 
 def apply_bank_template(lines, bank: str, mode: str, log, their_lines=None):
     """Route to appropriate bank template with optional their_lines for smart :30I: trimming."""
@@ -1652,7 +1686,7 @@ def apply_bank_template(lines, bank: str, mode: str, log, their_lines=None):
     if bank == "CITI":
         return tpl_citi_disc(lines, log) if mode == "DISC" else tpl_citi_cont(lines, log)
     if bank == "CHASE":
-        return tpl_chase_disc(lines, log, their_lines) if mode == "DISC" else tpl_chase_cont(lines, log)
+        return tpl_chase_disc(lines, log, their_lines) if mode == "DISC" else tpl_chase_cont(lines, log, their_lines)
     log.append("    - UNKNOWN bank: no changes")
     return list(lines)
 
