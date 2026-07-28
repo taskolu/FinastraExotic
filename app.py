@@ -1275,14 +1275,23 @@ def convert_29_to_29J_normalized(line: str, bank: str, mode: str):
     return line
 
 def trim_30I_last9(line: str):
-    """Trim last 9 chars from :30I: value (only when it's in the full 'date1/date2' paired format)."""
+    """
+    Reduce a paired :30I: 'start/end' barrier monitoring window to the END date.
+
+    For a discrete barrier only the expiry fixing matters, so the surviving date
+    must be the second one (== :30X:). Most deals book the window as
+    'expiry/expiry' where either half works, but continuous-barrier deals book it
+    as 'tradeDate/expiryDate' - there, slicing a fixed number of characters off
+    the tail would keep the TRADE date and mismatch the counterparty.
+    Values that are already a single date are left untouched.
+    """
     s = line.lstrip()
     indent = line[:len(line)-len(s)]
     eol = _eol_of(line)
     if s.startswith(":30I:"):
         body = s[len(":30I:"):].rstrip("\r\n")
-        if "/" in body and len(body) >= 9:
-            trimmed = body[:-9]
+        if "/" in body:
+            trimmed = body.rsplit("/", 1)[1].strip() or body
         else:
             # Already short/trimmed - leave unchanged to avoid producing an empty value
             trimmed = body
