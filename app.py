@@ -1813,8 +1813,8 @@ def pair_blocks(metas, use33b, use32b, use30x, use30f, log):
         if not our["our_bank"]:
             continue
 
-        chosen = None
-        # iterate their entries in order and find first that matches according to selected key fields
+        # Collect every still-unused THEIR entry that satisfies the selected key
+        candidates = []
         for j, their in their_entries:
             if j in used_theirs:
                 continue
@@ -1838,9 +1838,46 @@ def pair_blocks(metas, use33b, use32b, use30x, use30f, log):
                     ok = False
 
             if ok:
-                chosen = j
-                used_theirs.add(j)
-                break
+                candidates.append(j)
+
+        chosen = None
+        if len(candidates) == 1:
+            # Unambiguous - identical to the original first-match behaviour
+            chosen = candidates[0]
+        elif candidates:
+            # Several THEIR blocks are indistinguishable on the selected key
+            # (banks often send a strip of deals sharing the same amounts and
+            # differing only by expiry). Taking the first one can bind OUR deal
+            # to the wrong tenor, so break the tie on the dates. If no candidate
+            # agrees on the dates, fall back to the original first-match pick.
+            narrowed = [
+                j for j in candidates
+                if _values_match("30X", our.get("v30x"), metas[j].get("v30x"))
+                and _values_match("30F", our.get("v30f"), metas[j].get("v30f"))
+            ]
+            if not narrowed:
+                narrowed = [
+                    j for j in candidates
+                    if _values_match("30X", our.get("v30x"), metas[j].get("v30x"))
+                ]
+            chosen = narrowed[0] if narrowed else candidates[0]
+
+            our_ref = our["msg20"] or "N/A"
+            if narrowed:
+                log.append(
+                    f"  ℹ Ambiguous key for OUR :20:={our_ref}: {len(candidates)} candidates "
+                    f"with identical amounts -> resolved on expiry :30X:={_safe(our.get('v30x'))} "
+                    f"(THEIR :20:={metas[chosen]['msg20'] or 'N/A'})"
+                )
+            else:
+                log.append(
+                    f"  ⚠ Ambiguous key for OUR :20:={our_ref}: {len(candidates)} candidates "
+                    f"with identical amounts and none matching expiry :30X:={_safe(our.get('v30x'))} "
+                    f"-> kept first (THEIR :20:={metas[chosen]['msg20'] or 'N/A'})"
+                )
+
+        if chosen is not None:
+            used_theirs.add(chosen)
 
         pairs.append((i, chosen))
     return pairs
